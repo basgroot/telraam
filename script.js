@@ -40,12 +40,16 @@
 
     /**
      * Formats a number according to the specified locale from the decimal locale input element.
+     * Thousands separators are omitted, so the CSV can be parsed by other tools.
      * 
-     * @param {number} number - The number to be formatted.
-     * @returns {string} The formatted number as a locale-specific string.
+     * @param {number|null|undefined} number - The number to be formatted.
+     * @returns {string} The formatted number as a locale-specific string, or an empty string when there is no value.
      */
     function formatNumber(number) {
-        return number.toLocaleString(document.getElementById("idDecimalLocale").value);
+        if (number === null || number === undefined) {
+            return "";
+        }
+        return number.toLocaleString(document.getElementById("idDecimalLocale").value, { "useGrouping": false });
     }
 
     /**
@@ -79,8 +83,9 @@
                 return true;
             }
             exportElm.value = "No '" + propertyName + "' data found. Possible reasons:\n" +
-                "- Selected date range exceeds 3 months.\n" +
+                "- The date range is too long (keep it within 90 days).\n" +
                 "- The location id is incorrect.\n" +
+                "- There are no measurements in this period.\n" +
                 "- The Telraam API has changed.";
             return false;
         }
@@ -185,8 +190,8 @@
      */
     function initialize() {
         document.getElementById("idSubmit").addEventListener("click", retrieveData);
-        // When the start date changes, set the end date to start + 90 days (safely within the
-        // Telraam API maximum span of 91 days; a larger range returns an empty result).
+        // When the start date changes, set the end date to start + 90 days. Telraam returns an empty
+        // result for ranges that are too long; the exact maximum varies, but 90 days is safe.
         document.getElementById("idDateStart").addEventListener("change", function () {
             const start = parseDateString(document.getElementById("idDateStart").value);
             if (start === null) {
@@ -197,8 +202,7 @@
         });
         const dateEnd = new Date();
         dateEnd.setDate(dateEnd.getDate() + 1);  // Range is not including this day
-        // The Telraam API rejects ranges longer than 91 days and then returns an empty result.
-        // A calendar "3 months" can be up to 92 days, so use a fixed 90-day window in days instead.
+        // Telraam returns an empty result for ranges that are too long, so use a fixed 90-day window.
         const dateStart = new Date(dateEnd);
         dateStart.setDate(dateStart.getDate() - 90);
         // Use createDateString (local date parts) to avoid a UTC off-by-one day from toISOString().

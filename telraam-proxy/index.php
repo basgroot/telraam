@@ -41,7 +41,7 @@ function configureCurl($url) {
         CURLOPT_ENCODING       => 'gzip'  // This enables decoding of the response. Supported encodings are "identity", "deflate", and "gzip". If an empty string is set, a header containing all supported encoding types is sent.
     ]);
     if (defined('CURL_VERSION_HTTP2') && (curl_version()['features'] & CURL_VERSION_HTTP2) !== 0) {
-        curl_setopt($ch, CURLOPT_HTTP_VERSION, CURL_VERSION_HTTP2);  // CURL_HTTP_VERSION_2_0 (attempt to use HTTP 2, when available)
+        curl_setopt($ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2_0);  // Attempt to use HTTP 2, when available
     }
     return $ch;
 }
@@ -96,7 +96,7 @@ $ch = configureCurl($url);
 $response = curl_exec($ch);
 if ($response === false) {
     // Something bad happened (couldn't reach the server). No internet connection?
-    throwErrorAndDie('Error connecting to GET ' . $url . ': ' . curl_error($ch), 400);
+    throwErrorAndDie('Error connecting to GET ' . $url . ': ' . curl_error($ch), 502);
 }
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);  // As of cURL 7.10.8, this is a legacy alias of CURLINFO_RESPONSE_CODE
 $header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
@@ -105,8 +105,8 @@ $header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
 $headers = explode("\n", substr($response, 0, $header_size));
 $body = substr($response, $header_size);
 // Message shown when Telraam reports success but returns no usable data.
-// The most common cause is a date range that exceeds the API maximum of ~3 months (92+ days).
-$noDataMessage = 'No data for the selected period. The date range may exceed the Telraam API maximum of 3 months (92+ days), or the segment has no measurements in this period. Try reducing the range by a day or more.';
+// Common causes are a date range that is too long, an incorrect id, or no measurements in the period.
+$noDataMessage = 'No data for the selected period. Possible reasons: the date range is too long (keep it within 90 days), the location id is incorrect, or there are no measurements in this period.';
 
 if ($body === '') {
     if ($httpCode < 200 || $httpCode >= 300) {
